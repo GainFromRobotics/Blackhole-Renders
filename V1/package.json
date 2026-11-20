@@ -1,0 +1,7 @@
+{
+  "name": "blackhole-renders-v1",
+  "private": true,
+  "devDependencies": {
+    "three": "^0.187.0"
+  }
+}

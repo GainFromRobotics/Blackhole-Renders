@@ -1,0 +1,21 @@
+CORS will prevent multi file projects from loading in a browser.
+https://developer.mozilla.org/en-US/docs/Learn_web_development/Howto/Tools_and_setup/set_up_a_local_testing_server
+This article said that we could instead use a vscode extension called "live preview"
+
+So that's what we'll be using for the rest of our projects
+
+## JavaScript IntelliSense
+
+Run `npm install` in this folder to install the local Three.js package used by VS Code for type information. The browser continues to load Three.js from the import map in `demo.html`.
+
+`jsconfig.json` enables JavaScript diagnostics and type checking, including checks for Three.js constructors and APIs. If VS Code does not pick up the configuration after installing, run **TypeScript: Restart TS Server** from the Command Palette.
+
+Uniform - Property per primitive
+Attribute - Property per vertex
+Varying - Property per pixel
+
+Skybox from https://tools.wwwtyro.net/space-3d/index.html#animationSpeed=1&fov=89&nebulae=true&pointStars=true&resolution=2048&seed=1e4x45bqxdvk&stars=true&sun=true
+Skybox from https://www.humus.name/index.php?page=Textures
+
+Read up on gamma correction:
+https://en.wikipedia.org/wiki/Gamma_correction

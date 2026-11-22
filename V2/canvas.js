@@ -3,13 +3,14 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 
 // Create renderer
 const renderer = new THREE.WebGLRenderer({antialias:true});
-renderer.autoClearColor = false;
 
 // Get the canvas
 const canvas = renderer.domElement;
-// Attach renderer to canvas
-renderer.setSize(window.innerWidth,window.innerHeight);
-document.body.appendChild(renderer.domElement);
+const sceneElement = document.getElementById('scene');
+if (!sceneElement) {
+    throw new Error('Could not find the #scene element.');
+}
+sceneElement.appendChild(canvas);
 
 // Create the scene
 const scene = new THREE.Scene();
@@ -43,8 +44,16 @@ controls.enableDamping = true;
 // Add camera to scene
 scene.add(camera);
 
-// Create the plane that will render our fragment shader
-const sdfplane = new THREE.PlaneGeometry(2,2);
+// Add cubemap background (debugging purposes)
+const ext = '.jpg';
+const cubeTexture = await new THREE.CubeTextureLoader()
+    .setPath(new URL('./textures/debug/skybox/', import.meta.url).href)
+    .loadAsync([
+        'posx' + ext, 'negx' + ext,
+        'posy' + ext, 'negy' + ext,
+        'posz' + ext, 'negz' + ext
+    ]);
+scene.background = cubeTexture;
 
 // Here are the uniforms that we will use:
 // Blackhole position: Changeable via 3 sliders for x y and z
@@ -58,51 +67,58 @@ const uniforms = {
     uResolution: {value: new THREE.Vector2}, // Resolution of the canvas
 
     uSingularityPosition: {value: new THREE.Vector3}, // Position of the blackhole
-    uSingulatityMassKG: {value: 0.0}, // Mass of the blackhole, kilograms (eventually maybe we change this to solar masses)
+    uSingulatityMass_KG: {value: 0.0}, // Mass of the blackhole, kilograms (eventually maybe we change this to solar masses)
     
-    uCameraPosition: {value: new THREE.Vector3}, // Position of the camera
-    uCameraFOV: {value: 90.0}, // Field of view of the camera. Expect a default of 90 degrees
+    //uCameraPosition: {value: new THREE.Vector3}, // Position of the camera
+    uCameraMatrixWorld: {value: new THREE.Matrix4}, // World transformation of the camera (should I do projection?)
+    uCameraFOV_DEG: {value: 90.0}, // Field of view of the camera. Expect a default of 90 degrees
 
     uEnvMap: {value: null}, // Debug cubemap in our shader
-}
+};
 
 // Grab our uniforms
 
 // uTime will be updated when we call render()
 // uResolution will be updated everytime we call resize()
-uResolution.value.set(canvas.innerWidth,canvas.innerHeight);
+uniforms.uResolution.value.set(canvas.width,canvas.height);
 
-uSingularityPosition.value.set(0,0,-10); // Arbitrary position for now
-uSingulatityMassKG.value = 1e9; // biiiiiig number bc we doing KG
+uniforms.uSingularityPosition.value.set(0,0,-10); // Arbitrary position for now
+uniforms.uSingulatityMass_KG.value = 1e9; // biiiiiig number bc we doing KG
 
 // Load our shader
+const shaderResponse = await fetch(new URL('./fsh_singularity.glsl', import.meta.url));
+if (!shaderResponse.ok) {
+    throw new Error(`Could not load fsh_singularity.glsl: ${shaderResponse.status} ${shaderResponse.statusText}`);
+}
+const fshSDFShader = await shaderResponse.text();
 const sdfRenderMaterial = new THREE.ShaderMaterial({
-    fragmentShader: null,
+    fragmentShader: fshSDFShader,
     uniforms: uniforms
 });
 
-// Attach sdfplane to camera
+// Create SDFPlane, the geometry that will render our SDF
+const sdfplane = new THREE.PlaneGeometry(2,2);
 const sdfPlaneMesh = new THREE.Mesh(sdfplane,sdfRenderMaterial);
 const planeDistance = 1.0;
-camera.add(sdfPlaneMesh);
-sdfPlaneMesh.position.set(0,0,-planeDistance);
+sdfPlaneMesh.position.set(0,0,planeDistance);
+//camera.add(sdfPlaneMesh); // ignoring for now because I can't see the skybox???
 
 // Obligatory resize function
 function resize() {
-    const width = window.innerWidth;
-    const height = window.innerHeight;
+    const width = sceneElement.clientWidth;
+    const height = sceneElement.clientHeight;
 
     renderer.setSize(width,height);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
 
     // Clever little resizing system here
-    const halfHeight = planeDistance * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    sdfPlaneMesh.scale.set(halfHeight * camera.aspect, halfHeight, 1);
+    const halfHeight = planeDistance * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2.0));
+    sdfPlaneMesh.scale.set(halfHeight * camera.aspect, halfHeight, 1.0);
 
     // Might as well update our uniforms here
-    uniforms.uResolution.value.set(width, height);
-    uniforms.uCameraFOV.value = camera.fov;
+    uniforms.uResolution.value.set(canvas.width, canvas.height);
+    uniforms.uCameraFOV_DEG.value = camera.fov;
 }
 
 window.addEventListener('resize',resize);
@@ -110,8 +126,13 @@ resize();
 
 // uhhhhhhh just try to render it
 function animate(time) {
-    console.log(time); // I wanna see what the hell this is 
+    //console.log(time); // I wanna see what the hell this is
     resize();
+    controls.update();
+
+    // Get our other uniforms
+    uniforms.uCameraMatrixWorld.value.set(camera.matrixWorld);
+    uniforms.uCameraFOV_DEG.value = camera.fov;
 
     renderer.render(scene, camera);
 }

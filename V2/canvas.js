@@ -119,53 +119,40 @@ function resize() {
 window.addEventListener('resize',resize);
 resize();
 
-// We have sliders on the html file. Add events that update accordingly
+// We have sliders on the html file. Grab those values
+let fl_cameraFOV = 0;
+let fl_singularityMass = 0;
+let vec3_singularityPosition = new THREE.Vector3();
 
-
-/*const cameraFovInput = document.getElementById('camera-fov');
-const cameraFovValue = document.getElementById('camera-fov-value');
-const singularityMassInput = document.getElementById('singularity-mass');
-const singularityMassValue = document.getElementById('singularity-mass-value');
-const singularityPositionInputs = ['singularity-x', 'singularity-y', 'singularity-z']
+// Get HTML elements
+const slider_cameraFOV = document.getElementById('camera-fov');
+const slider_massSingularity = document.getElementById('singularity-mass');
+const fieldset_posSingularity = ['singularity-x', 'singularity-y', 'singularity-z']
     .map((id) => document.getElementById(id));
 
-if (!(cameraFovInput instanceof HTMLInputElement)
-    || !(cameraFovValue instanceof HTMLOutputElement)
-    || !(singularityMassInput instanceof HTMLInputElement)
-    || !(singularityMassValue instanceof HTMLOutputElement)
-    || singularityPositionInputs.some((input) => !(input instanceof HTMLInputElement))) {
-    throw new Error('Could not find all black hole controls.');
-}
+// Declare update parameter function
+function updateParameterValues() {
 
-cameraFovInput.addEventListener('input', () => {
-    const fov = Number(cameraFovInput.value);
-    camera.fov = fov;
-    camera.updateProjectionMatrix();
-    uniforms.uCameraFOV_DEG.value = fov;
-    cameraFovValue.value = `${fov}°`;
+    fl_cameraFOV = Number(slider_cameraFOV.value);
 
-    const halfHeight = planeDistance * Math.tan(THREE.MathUtils.degToRad(fov / 2.0));
-    sdfPlaneMesh.scale.set(halfHeight * camera.aspect, halfHeight, 1.0);
-});
+    fl_singularityMass = Number(slider_massSingularity.value);
 
-singularityMassInput.addEventListener('input', () => {
-    const mass = Number(singularityMassInput.value);
-    uniforms.uSingularityMass_SM.value = mass;
-    singularityMassValue.value = `${mass} solar masses`;
-});
-
-function updateSingularityPosition() {
-    const position = singularityPositionInputs.map((input) => Number(input.value));
-    if (singularityPositionInputs.some((input) => input.value.trim() === '')
-        || position.some((coordinate) => !Number.isFinite(coordinate))) {
-        return;
+    const position = fieldset_posSingularity.map((input) => Number(input.value));
+    if (fieldset_posSingularity.every((input) => input.value.trim() !== '') && position.every(Number.isFinite)) {
+        vec3_singularityPosition.set(position[0], position[1], position[2]);
     }
-    uniforms.uSingularityPosition.value.set(position[0], position[1], position[2]);
+   
 }
 
-singularityPositionInputs.forEach((input) => {
-    input.addEventListener('input', updateSingularityPosition);
-});*/
+// Add event listeners
+slider_cameraFOV.addEventListener('input', updateParameterValues);
+slider_massSingularity.addEventListener('input', updateParameterValues);
+fieldset_posSingularity.forEach((input) => {
+    input.addEventListener('input', updateParameterValues);
+});
+
+// Run it on page load
+updateParameterValues();
 
 // uhhhhhhh just try to render it
 function animate(time) {

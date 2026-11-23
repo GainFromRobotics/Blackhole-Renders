@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {EXRLoader} from 'three/addons/loaders/EXRLoader.js';
 
 // Create renderer
 const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
 // Get the canvas
 const canvas = renderer.domElement;
@@ -15,15 +18,6 @@ sceneElement.appendChild(canvas);
 // Create the scene
 const scene = new THREE.Scene();
 
-/*const camera = new THREE.OrthographicCamera(
-    -1, // left
-    +1, // right
-    +1, // top
-    -1, // bottom
-    -1, // near
-    +1 // far
-);*/
-
 const camera = new THREE.PerspectiveCamera(
     90.0,
     window.innerWidth/window.innerHeight,
@@ -31,29 +25,42 @@ const camera = new THREE.PerspectiveCamera(
     1000.0
 );
 const origin = new THREE.Vector3(0,0,0);
-const radius = 8.0;
+const radius = 5.0;
 camera.position.set(0,0,radius);
 
 const controls = new OrbitControls(
     camera,
     canvas
 );
-controls.target.set(origin);
+controls.target.copy(origin);
 controls.enableDamping = true;
 
 // Add camera to scene
 scene.add(camera);
+//scene.background = new THREE.Color(0xff0ff);
 
 // Add cubemap background (debugging purposes)
-const ext = '.jpg';
-const cubeTexture = await new THREE.CubeTextureLoader()
-    .setPath(new URL('./textures/debug/skybox/', import.meta.url).href)
-    .loadAsync([
-        'posx' + ext, 'negx' + ext,
-        'posy' + ext, 'negy' + ext,
-        'posz' + ext, 'negz' + ext
-    ]);
-scene.background = cubeTexture;
+const exrLoader = new EXRLoader();
+const exrEnvMap = await exrLoader.loadAsync(
+    new URL(
+        './textures/debug/skybox/198_hdrmaps_com_free_2K.exr', 
+        import.meta.url)
+        .href
+);
+exrEnvMap.mapping = THREE.EquirectangularReflectionMapping;
+
+/*
+const textureLoader = new THREE.TextureLoader();
+const jpgEnvMap = await textureLoader.loadAsync(
+    new URL(
+        './textures/debug/skybox/Aldara_parks.jpg',
+        import.meta.url
+    ).href
+);
+jpgEnvMap.mapping = THREE.EquirectangularReflectionMapping;*/
+
+//scene.background = jpgEnvMap;
+scene.background = exrEnvMap;
 
 // Here are the uniforms that we will use:
 // Blackhole position: Changeable via 3 sliders for x y and z
@@ -62,7 +69,7 @@ scene.background = cubeTexture;
 // Camera transformation: Not useful now, but useful when we integrate blackhole shaders with vertex shaders
 // Time: the current time since the beginning of the simulation
 // Resolution: Window resolution that the scene is rendered on
-const uniforms = {
+/*const uniforms = {
     uTime: {value: 0.0}, // Current time since the website's been running
     uResolution: {value: new THREE.Vector2}, // Resolution of the canvas
 
@@ -100,8 +107,8 @@ const sdfRenderMaterial = new THREE.ShaderMaterial({
 const sdfplane = new THREE.PlaneGeometry(2,2);
 const sdfPlaneMesh = new THREE.Mesh(sdfplane,sdfRenderMaterial);
 const planeDistance = 1.0;
-sdfPlaneMesh.position.set(0,0,planeDistance);
-//camera.add(sdfPlaneMesh); // ignoring for now because I can't see the skybox???
+sdfPlaneMesh.position.set(0,0,planeDistance);*/
+//camera.add(sdfPlaneMesh); // ignoring for now because I can't see the skybox???*/
 
 // Obligatory resize function
 function resize() {
@@ -113,12 +120,12 @@ function resize() {
     camera.updateProjectionMatrix();
 
     // Clever little resizing system here
-    const halfHeight = planeDistance * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2.0));
-    sdfPlaneMesh.scale.set(halfHeight * camera.aspect, halfHeight, 1.0);
+    //const halfHeight = planeDistance * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2.0));
+    //sdfPlaneMesh.scale.set(halfHeight * camera.aspect, halfHeight, 1.0);
 
     // Might as well update our uniforms here
-    uniforms.uResolution.value.set(canvas.width, canvas.height);
-    uniforms.uCameraFOV_DEG.value = camera.fov;
+    //uniforms.uResolution.value.set(canvas.width, canvas.height);
+    //uniforms.uCameraFOV_DEG.value = camera.fov;
 }
 
 window.addEventListener('resize',resize);
@@ -127,13 +134,13 @@ resize();
 // uhhhhhhh just try to render it
 function animate(time) {
     //console.log(time); // I wanna see what the hell this is
-    resize();
     controls.update();
 
     // Get our other uniforms
-    uniforms.uCameraMatrixWorld.value.set(camera.matrixWorld);
-    uniforms.uCameraFOV_DEG.value = camera.fov;
+    //uniforms.uCameraMatrixWorld.value.set(camera.matrixWorld);
+    //uniforms.uCameraFOV_DEG.value = camera.fov;
 
+    //requestAnimationFrame(animate);
     renderer.render(scene, camera);
 }
 

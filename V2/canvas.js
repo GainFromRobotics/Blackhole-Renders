@@ -49,17 +49,6 @@ const exrEnvMap = await exrLoader.loadAsync(
 );
 exrEnvMap.mapping = THREE.EquirectangularReflectionMapping;
 
-/*
-const textureLoader = new THREE.TextureLoader();
-const jpgEnvMap = await textureLoader.loadAsync(
-    new URL(
-        './textures/debug/skybox/Aldara_parks.jpg',
-        import.meta.url
-    ).href
-);
-jpgEnvMap.mapping = THREE.EquirectangularReflectionMapping;*/
-
-//scene.background = jpgEnvMap;
 scene.background = exrEnvMap;
 
 // Here are the uniforms that we will use:
@@ -69,7 +58,7 @@ scene.background = exrEnvMap;
 // Camera transformation: Not useful now, but useful when we integrate blackhole shaders with vertex shaders
 // Time: the current time since the beginning of the simulation
 // Resolution: Window resolution that the scene is rendered on
-/*const uniforms = {
+const uniforms = {
     uTime: {value: 0.0}, // Current time since the website's been running
     uResolution: {value: new THREE.Vector2}, // Resolution of the canvas
 
@@ -107,7 +96,7 @@ const sdfRenderMaterial = new THREE.ShaderMaterial({
 const sdfplane = new THREE.PlaneGeometry(2,2);
 const sdfPlaneMesh = new THREE.Mesh(sdfplane,sdfRenderMaterial);
 const planeDistance = 1.0;
-sdfPlaneMesh.position.set(0,0,planeDistance);*/
+sdfPlaneMesh.position.set(0,0,planeDistance);
 //camera.add(sdfPlaneMesh); // ignoring for now because I can't see the skybox???*/
 
 // Obligatory resize function
@@ -120,12 +109,12 @@ function resize() {
     camera.updateProjectionMatrix();
 
     // Clever little resizing system here
-    //const halfHeight = planeDistance * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2.0));
-    //sdfPlaneMesh.scale.set(halfHeight * camera.aspect, halfHeight, 1.0);
+    const halfHeight = planeDistance * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2.0));
+    sdfPlaneMesh.scale.set(halfHeight * camera.aspect, halfHeight, 1.0);
 
     // Might as well update our uniforms here
-    //uniforms.uResolution.value.set(canvas.width, canvas.height);
-    //uniforms.uCameraFOV_DEG.value = camera.fov;
+    uniforms.uResolution.value.set(canvas.width, canvas.height);
+    uniforms.uCameraFOV_DEG.value = camera.fov;
 }
 
 window.addEventListener('resize',resize);

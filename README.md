@@ -16,7 +16,7 @@ Building the entire blackhole shader on its own is honestly too intense, so we'r
 
 # AI Disclosure
 
-I want to talk about how I used AI in this project, which is to say I honestly didn't use it much.
+I want to talk about how I used AI in this project. Nothing here is one shotted, and required a lot of collaboration rather than outright outsourcing.
 
 AI (specifically vscode copilot) was used to autocomplete certain pieces of this project, such as boilerplate code (such as resize() in canvas.js in V2).
 
@@ -26,5 +26,5 @@ AI was also used to ask certain questions about how THREE.js operates, such as s
 
 AI was also used to debug. I asked the AI for weird and confusing errors before correcting the code myself.
 
-I like having a lot of control over the projects that I make, and because of that I really want to know what every line of code in my project does. It's hard to do that when large chunks are written with AI, so I use it sparingly.
+I like having control over a project, and that means asking AI to do small pieces at a time.
 

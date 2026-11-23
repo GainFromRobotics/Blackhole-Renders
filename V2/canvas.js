@@ -52,8 +52,8 @@ exrEnvMap.mapping = THREE.EquirectangularReflectionMapping;
 scene.background = exrEnvMap;
 
 // Here are the uniforms that we will use:
-// Blackhole position: Changeable via 3 sliders for x y and z
-// Blackhole mass
+// Blackhole position: Entered manually for x, y, and z
+// Blackhole mass in solar masses
 // Camera FOV
 // Camera transformation: Not useful now, but useful when we integrate blackhole shaders with vertex shaders
 // Time: the current time since the beginning of the simulation
@@ -63,7 +63,7 @@ const uniforms = {
     uResolution: {value: new THREE.Vector2}, // Resolution of the canvas
 
     uSingularityPosition: {value: new THREE.Vector3}, // Position of the blackhole
-    uSingulatityMass_KG: {value: 0.0}, // Mass of the blackhole, kilograms (eventually maybe we change this to solar masses)
+    uSingularityMass_SM: {value: 10.0}, // Mass of the blackhole in solar masses
     
     //uCameraPosition: {value: new THREE.Vector3}, // Position of the camera
     uCameraMatrixWorld: {value: new THREE.Matrix4}, // World transformation of the camera (should I do projection?)
@@ -79,7 +79,6 @@ const uniforms = {
 uniforms.uResolution.value.set(canvas.width,canvas.height);
 
 uniforms.uSingularityPosition.value.set(0,0,-10); // Arbitrary position for now
-uniforms.uSingulatityMass_KG.value = 1e9; // biiiiiig number bc we doing KG
 
 // Load our shader
 const shaderResponse = await fetch(new URL('./fsh_singularity.glsl', import.meta.url));
@@ -119,6 +118,54 @@ function resize() {
 
 window.addEventListener('resize',resize);
 resize();
+
+// We have sliders on the html file. Add events that update accordingly
+
+
+/*const cameraFovInput = document.getElementById('camera-fov');
+const cameraFovValue = document.getElementById('camera-fov-value');
+const singularityMassInput = document.getElementById('singularity-mass');
+const singularityMassValue = document.getElementById('singularity-mass-value');
+const singularityPositionInputs = ['singularity-x', 'singularity-y', 'singularity-z']
+    .map((id) => document.getElementById(id));
+
+if (!(cameraFovInput instanceof HTMLInputElement)
+    || !(cameraFovValue instanceof HTMLOutputElement)
+    || !(singularityMassInput instanceof HTMLInputElement)
+    || !(singularityMassValue instanceof HTMLOutputElement)
+    || singularityPositionInputs.some((input) => !(input instanceof HTMLInputElement))) {
+    throw new Error('Could not find all black hole controls.');
+}
+
+cameraFovInput.addEventListener('input', () => {
+    const fov = Number(cameraFovInput.value);
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+    uniforms.uCameraFOV_DEG.value = fov;
+    cameraFovValue.value = `${fov}°`;
+
+    const halfHeight = planeDistance * Math.tan(THREE.MathUtils.degToRad(fov / 2.0));
+    sdfPlaneMesh.scale.set(halfHeight * camera.aspect, halfHeight, 1.0);
+});
+
+singularityMassInput.addEventListener('input', () => {
+    const mass = Number(singularityMassInput.value);
+    uniforms.uSingularityMass_SM.value = mass;
+    singularityMassValue.value = `${mass} solar masses`;
+});
+
+function updateSingularityPosition() {
+    const position = singularityPositionInputs.map((input) => Number(input.value));
+    if (singularityPositionInputs.some((input) => input.value.trim() === '')
+        || position.some((coordinate) => !Number.isFinite(coordinate))) {
+        return;
+    }
+    uniforms.uSingularityPosition.value.set(position[0], position[1], position[2]);
+}
+
+singularityPositionInputs.forEach((input) => {
+    input.addEventListener('input', updateSingularityPosition);
+});*/
 
 // uhhhhhhh just try to render it
 function animate(time) {

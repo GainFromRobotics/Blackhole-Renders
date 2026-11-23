@@ -4,7 +4,7 @@ uniform float uTime;
 uniform vec2 uResolution;
 
 uniform vec3 uSingularityPosition;
-uniform float uSingulatityMass_KG;
+uniform float uSingularityMass_SM;
 
 uniform mat4 uCameraMatrixWorld;
 uniform float uCameraFOV_DEG;
@@ -22,12 +22,12 @@ struct Ray {
 
 // r: the inputted ray
 // b_pos: the position of the blachole
-// b_mass_KG: the mass of the blackhole in kilograms
+// b_mass_SM: the mass of the blackhole in solar masses
 // dt: the time step of the simulation
 // t: The total time to simulate
 // d: The total distance covered by the ray
 // Output: The final ray (position and velocity)
-Ray simulateRay(Ray r, vec3 b_pos, float b_mass_KG, float dt, float t, out float d) {
+Ray simulateRay(Ray r, vec3 b_pos, float b_mass_SM, float dt, float t, out float d) {
     Ray ret;
     ret.pos = vec3(0.0,0.0,0.0);
     ret.vel = vec3(1.0,0.0,0.0);

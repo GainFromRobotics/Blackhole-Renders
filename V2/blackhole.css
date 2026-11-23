@@ -1,0 +1,140 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  padding: 3rem 1.5rem;
+  background-color: #0e0a11;
+  color: #fff;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+
+main {
+  width: min(100%, 960px);
+  margin: 0 auto;
+}
+
+h1 {
+  margin: 0 0 1.5rem;
+}
+
+#scene {
+  width: 100%;
+  height: min(60vh, 560px);
+  min-height: 280px;
+  overflow: hidden;
+}
+
+#scene canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.parameters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  margin-top: 1.5rem;
+  padding: 1.5rem;
+  border: 1px solid #392e40;
+  border-radius: 0.75rem;
+  background-color: #17111c;
+  text-align: left;
+}
+
+.parameter {
+  min-width: 0;
+}
+
+.parameter > label,
+.position-parameter legend {
+  display: block;
+  margin-bottom: 0.65rem;
+  font-weight: 600;
+}
+
+.range-parameter {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 0 1rem;
+}
+
+.range-parameter > label {
+  margin-bottom: 0;
+  white-space: nowrap;
+}
+
+.range-control {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.range-control input {
+  width: 100%;
+  accent-color: #c084fc;
+}
+
+.range-control output {
+  min-width: 3.5rem;
+  color: #d8b4fe;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.position-parameter {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.position-inputs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.position-inputs label {
+  display: grid;
+  gap: 0.4rem;
+  color: #c9bdcf;
+}
+
+.position-inputs input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #51445a;
+  border-radius: 0.4rem;
+  background-color: #0e0a11;
+  color: #fff;
+  font: inherit;
+}
+
+.range-control input:focus-visible,
+.position-inputs input:focus-visible {
+  outline: 2px solid #c084fc;
+  outline-offset: 3px;
+}
+
+.caption {
+  margin: 1.5rem 0 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 600px) {
+  .parameters {
+    padding: 1.25rem;
+  }
+
+  .position-parameter {
+    grid-column: auto;
+  }
+}

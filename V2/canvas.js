@@ -43,7 +43,7 @@ scene.add(camera);
 const exrLoader = new EXRLoader();
 const exrEnvMap = await exrLoader.loadAsync(
     new URL(
-        './textures/debug/skybox/milkyway_2020_8k.exr', 
+        './textures/debug/skybox/starmap_2020_4k.exr', 
         import.meta.url)
         .href
 );

@@ -43,7 +43,7 @@ scene.add(camera);
 const exrLoader = new EXRLoader();
 const exrEnvMap = await exrLoader.loadAsync(
     new URL(
-        './textures/debug/skybox/198_hdrmaps_com_free_2K.exr', 
+        './textures/debug/skybox/milkyway_2020_8k.exr', 
         import.meta.url)
         .href
 );
@@ -66,7 +66,10 @@ const uniforms = {
     uSingularityMass_SM: {value: 10.0}, // Mass of the blackhole in solar masses
     
     //uCameraPosition: {value: new THREE.Vector3}, // Position of the camera
-    uCameraMatrixWorld: {value: new THREE.Matrix4}, // World transformation of the camera (should I do projection?)
+    //uViewMatrix: {value: new THREE.Matrix4}, // World transformation of the camera (should I do projection?)
+    //uProjectionMatrix: {value: new THREE.Matrix4}, // Perspecctive Transform
+    uProjectionMatrixInverse: { value: new THREE.Matrix4() },
+    uCameraWorldMatrix: { value: new THREE.Matrix4() },
     uCameraFOV_DEG: {value: 90.0}, // Field of view of the camera. Expect a default of 90 degrees
 
     uEnvMap: {value: null}, // Debug cubemap in our shader
@@ -77,8 +80,20 @@ const uniforms = {
 // uTime will be updated when we call render()
 // uResolution will be updated everytime we call resize()
 uniforms.uResolution.value.set(canvas.width,canvas.height);
+uniforms.uSingularityPosition.value.set(0,0,0);
 
-uniforms.uSingularityPosition.value.set(0,0,-10); // Arbitrary position for now
+// Get our debugging environmental map
+const envMap2 = await exrLoader.loadAsync(
+    new URL(
+        './textures/debug/skybox/198_hdrmaps_com_free_2K.exr', 
+        import.meta.url)
+        .href
+);
+envMap2.mapping = THREE.EquirectangularReflectionMapping;
+
+const envCubeTarget = new THREE.WebGLCubeRenderTarget(envMap2.height);
+envCubeTarget.fromEquirectangularTexture(renderer, envMap2);
+uniforms.uEnvMap.value = envCubeTarget.texture;
 
 // Load our shader
 const shaderResponse = await fetch(new URL('./fsh_singularity.glsl', import.meta.url));
@@ -88,15 +103,22 @@ if (!shaderResponse.ok) {
 const fshSDFShader = await shaderResponse.text();
 const sdfRenderMaterial = new THREE.ShaderMaterial({
     fragmentShader: fshSDFShader,
-    uniforms: uniforms
+    uniforms: uniforms,
+    transparent: true,
+    depthWrite: false,
 });
 
 // Create SDFPlane, the geometry that will render our SDF
-const sdfplane = new THREE.PlaneGeometry(2,2);
+const sdfplane = new THREE.PlaneGeometry(1,1);
 const sdfPlaneMesh = new THREE.Mesh(sdfplane,sdfRenderMaterial);
 const planeDistance = 1.0;
-sdfPlaneMesh.position.set(0,0,planeDistance);
-//camera.add(sdfPlaneMesh); // ignoring for now because I can't see the skybox???*/
+sdfPlaneMesh.position.set(0,0,-planeDistance);
+camera.add(sdfPlaneMesh); // ignoring for now because I can't see the skybox???*/
+
+function resizeSDFPlane() {
+    const halfHeight = planeDistance * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2.0));
+    sdfPlaneMesh.scale.set(halfHeight * camera.aspect, halfHeight, 1.0);
+}
 
 // Obligatory resize function
 function resize() {
@@ -108,8 +130,7 @@ function resize() {
     camera.updateProjectionMatrix();
 
     // Clever little resizing system here
-    const halfHeight = planeDistance * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2.0));
-    sdfPlaneMesh.scale.set(halfHeight * camera.aspect, halfHeight, 1.0);
+    resizeSDFPlane();
 
     // Might as well update our uniforms here
     uniforms.uResolution.value.set(canvas.width, canvas.height);
@@ -119,10 +140,7 @@ function resize() {
 window.addEventListener('resize',resize);
 resize();
 
-// We have sliders on the html file. Grab those values
-let fl_cameraFOV = 0;
-let fl_singularityMass = 0;
-let vec3_singularityPosition = new THREE.Vector3();
+// Grab the values of our sliders
 
 // Get HTML elements
 const slider_cameraFOV = document.getElementById('camera-fov');
@@ -130,38 +148,62 @@ const slider_massSingularity = document.getElementById('singularity-mass');
 const fieldset_posSingularity = ['singularity-x', 'singularity-y', 'singularity-z']
     .map((id) => document.getElementById(id));
 
-// Declare update parameter function
-function updateParameterValues() {
+// Create update functions
+function updateCameraFOV() {
+    const fCameraFOV = Number(slider_cameraFOV.value);
 
-    fl_cameraFOV = Number(slider_cameraFOV.value);
+    camera.fov = fCameraFOV;
+    camera.updateProjectionMatrix(); // THREE.js caches the projection matrix, so you gotta call this to update it
+    uniforms.uCameraFOV_DEG.value = camera.fov;
 
-    fl_singularityMass = Number(slider_massSingularity.value);
+    // Also updating the sdf plane
+    resizeSDFPlane();
 
+    //console.log("updated camera field of view!");
+}
+
+function updateSingularityMass() {
+    const fSingularityMass = Number(slider_massSingularity.value);
+
+    uniforms.uSingularityMass_SM = fSingularityMass;
+}
+
+function updateSingularityPosition() {
     const position = fieldset_posSingularity.map((input) => Number(input.value));
+    const v3SingularityPosition = new THREE.Vector3();
     if (fieldset_posSingularity.every((input) => input.value.trim() !== '') && position.every(Number.isFinite)) {
-        vec3_singularityPosition.set(position[0], position[1], position[2]);
+        v3SingularityPosition.set(position[0], position[1], position[2]);
     }
-   
+
+    uniforms.uSingularityPosition = v3SingularityPosition;
 }
 
 // Add event listeners
-slider_cameraFOV.addEventListener('input', updateParameterValues);
-slider_massSingularity.addEventListener('input', updateParameterValues);
-fieldset_posSingularity.forEach((input) => {
-    input.addEventListener('input', updateParameterValues);
-});
+slider_cameraFOV.addEventListener('input', updateCameraFOV);
+slider_massSingularity.addEventListener('input', updateSingularityMass);
+fieldset_posSingularity.forEach((e) => { e.addEventListener('input', updateSingularityPosition); });
 
 // Run it on page load
-updateParameterValues();
+updateCameraFOV();
+updateSingularityMass();
+updateSingularityPosition();
 
 // uhhhhhhh just try to render it
-function animate(time) {
+function animate(time_ms) {
     //console.log(time); // I wanna see what the hell this is
     controls.update();
+    camera.updateMatrixWorld(true);
+    camera.updateProjectionMatrix(); // Do I need both functions here?
 
     // Get our other uniforms
-    //uniforms.uCameraMatrixWorld.value.set(camera.matrixWorld);
+    uniforms.uTime.value = time_ms*0.001; // seconds
+
+    // Get our transformation matrices to pass to the fragment shader
+    uniforms.uProjectionMatrixInverse.value.copy(camera.projectionMatrixInverse);
+    uniforms.uCameraWorldMatrix.value.copy(camera.matrixWorld);
     //uniforms.uCameraFOV_DEG.value = camera.fov;
+
+    //console.log(camera.matrixWorldInverse);
 
     //requestAnimationFrame(animate);
     renderer.render(scene, camera);

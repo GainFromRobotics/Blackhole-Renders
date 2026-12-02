@@ -6,7 +6,8 @@ uniform vec2 uResolution;
 uniform vec3 uSingularityPosition;
 uniform float uSingularityMass_SM;
 
-uniform mat4 uCameraMatrixWorld;
+uniform mat4 uCameraWorldMatrix;
+uniform mat4 uProjectionMatrixInverse; // I don't think I need you...
 uniform float uCameraFOV_DEG;
 
 uniform samplerCube uEnvMap;
@@ -37,11 +38,15 @@ Ray simulateRay(Ray r, vec3 b_pos, float b_mass_SM, float dt, float t, out float
 void main() {
     // Set up the camera
     vec2 uv = gl_FragCoord.xy / uResolution;
-    uv = (2.0*uv - 1.0)/2.0;
-    uv.x *= uResolution.x / uResolution.y;
+    // WebGL NDC depth is [-1,1]
+    vec2 ndc = (2.0*uv - 1.0);
+    
+    // Coordinates relative to view
+    vec4 view_point = uProjectionMatrixInverse * vec4(ndc,-1.0,1.0);
+    vec3 view_dir = normalize(view_point.xyz / view_point.w);
 
-    // Fire the Rays
+    // Coordinates relative to world
+    vec3 world_dir = normalize(uCameraWorldMatrix * vec4(view_dir,0.0)).xyz;
 
-    // Return the final ray and the final distance
-    gl_FragColor = vec4(uv.x,0.5,uv.y+0.5*uv.x,1.0); //DEBUGGING TIME!!
+    gl_FragColor = vec4(texture(uEnvMap, world_dir).rgb,0.5);
 }

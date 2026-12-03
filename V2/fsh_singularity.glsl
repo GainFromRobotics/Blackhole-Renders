@@ -1,5 +1,9 @@
 #include <common>
 
+#define C_MpS 299792458.0
+#define SM_KG 1.988416e30
+#define G_MMMpKGSS 6.67430e-11
+
 uniform float uTime;
 uniform vec2 uResolution;
 
@@ -21,6 +25,11 @@ struct Ray {
     vec3 vel; // norm of vel is direction. Length of vel is speed
 };
 
+/**
+This simulation function needs significant improvements.
+Specifically, I want to be able to "Skip ahead" the simulation if the vector field remains pretty similar for a while
+*/
+
 // r: the inputted ray
 // b_pos: the position of the blachole
 // b_mass_SM: the mass of the blackhole in solar masses
@@ -28,11 +37,32 @@ struct Ray {
 // t: The total time to simulate
 // d: The total distance covered by the ray
 // Output: The final ray (position and velocity)
-Ray simulateRay(Ray r, vec3 b_pos, float b_mass_SM, float dt, float t, out float d) {
-    Ray ret;
-    ret.pos = vec3(0.0,0.0,0.0);
-    ret.vel = vec3(1.0,0.0,0.0);
-    return ret; // doesn't do anything yet
+Ray simulateRay(Ray r, vec3 s_pos_M, float s_mass_SM, int steps, float t, out float d) {
+   
+    // Start with the ray
+    Ray rf;
+    rf.pos = r.pos;
+    rf.vel = normalize(r.vel)*C_MpS;
+
+    d = 0.0; // Resetting so we don't get any weird depth mapping
+
+    float dt = t/float(steps);
+    for(int i = 0; i < steps; i++) {
+        // compute our acceleeration due to gravity
+        vec3 p = s_pos_M - rf.pos;
+        float dist = length(p);
+
+        vec3 accel = G_MMMpKGSS * SM_KG * s_mass_SM * p / (dist*dist*dist);
+
+        // Shitty Forward Euler Integration for now
+        rf.vel += accel*dt;
+        vec3 dr = rf.vel*dt;
+        rf.pos += dr;
+
+        d += length(dr);
+    }
+
+    return rf;
 }
 
 void main() {
@@ -46,7 +76,28 @@ void main() {
     vec3 view_dir = normalize(view_point.xyz / view_point.w);
 
     // Coordinates relative to world
+    vec3 world_point = (uCameraWorldMatrix * view_point).xyz; // Transform to world coordinates
     vec3 world_dir = normalize(uCameraWorldMatrix * vec4(view_dir,0.0)).xyz;
 
-    gl_FragColor = vec4(texture(uEnvMap, world_dir).rgb,0.5);
+    // BEGIN THE RAYMARCH
+    int sim_steps = 800;
+    float sim_duration_S = 0.001;
+
+    float ray_distance_M = 0.0;
+    Ray r0;
+    r0.pos = world_point; // meters
+    r0.vel = normalize(world_dir); // meters per second
+
+    Ray rf = simulateRay(
+        r0,
+        uSingularityPosition,
+        uSingularityMass_SM,
+        sim_steps,
+        sim_duration_S,
+        ray_distance_M
+    );
+
+    //gl_FragColor = vec4(normalize(rf.vel),1.0);
+    gl_FragColor = vec4(texture(uEnvMap, normalize(rf.vel)).rgb,1.0);
+    //gl_FragColor = vec4(normalize(r0.vel),1.0);
 }

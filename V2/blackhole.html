@@ -19,7 +19,9 @@
 
     <h1>SDF Blackhole Shader with Customizable Parameters</h1>
 
-    <div id="scene" aria-label="Three.js scene"></div>
+    <div id="scene" aria-label="Three.js scene">
+      <div id="camera-position">Camera: (0.00, 0.00, 0.00)</div>
+    </div>
 
     <section class="parameters" aria-label="Black hole parameters">
 
@@ -36,12 +38,12 @@
       <div class="parameter range-parameter">
         <label for="singularity-mass">Singularity Mass &#40Solar Masses&#41</label>
         <div class="range-control">
-          <input id="singularity-mass" name="singularity-mass" type="range" min="1" max="100" step="1" value="10">
-          <output id="singularity-mass-value" for="singularity-mass">10</output>
+          <input id="singularity-mass" name="singularity-mass" type="range" min="1" max="100" step="1" value="40">
+          <output id="singularity-mass-value" for="singularity-mass">40</output>
         </div>
       </div>
 
-      <fieldset class="parameter position-parameter">
+      <fieldset class="parameter position-parameter" id="singularity-pos">
         <legend>Singularity Position &#40Arbitrary Unit&#41</legend>
         <div class="position-inputs">
           <label>
@@ -54,7 +56,7 @@
           </label>
           <label>
             <span>Z</span>
-            <input id="singularity-z" name="singularity-z" type="number" step="any" value="-10">
+            <input id="singularity-z" name="singularity-z" type="number" step="any" value="0">
           </label>
         </div>
       </fieldset>

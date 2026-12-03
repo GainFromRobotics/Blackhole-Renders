@@ -25,7 +25,7 @@ const camera = new THREE.PerspectiveCamera(
     1000.0
 );
 const origin = new THREE.Vector3(0,0,0);
-const radius = 5.0;
+const radius = 24000.0;
 camera.position.set(0,0,radius);
 
 const controls = new OrbitControls(
@@ -41,15 +41,15 @@ scene.add(camera);
 
 // Add cubemap background (debugging purposes)
 const exrLoader = new EXRLoader();
-const exrEnvMap = await exrLoader.loadAsync(
+const starExrMap = await exrLoader.loadAsync(
     new URL(
         './textures/debug/skybox/starmap_2020_4k.exr', 
         import.meta.url)
         .href
 );
-exrEnvMap.mapping = THREE.EquirectangularReflectionMapping;
+starExrMap.mapping = THREE.EquirectangularReflectionMapping;
 
-scene.background = exrEnvMap;
+scene.background = starExrMap;
 
 // Here are the uniforms that we will use:
 // Blackhole position: Entered manually for x, y, and z
@@ -83,17 +83,17 @@ uniforms.uResolution.value.set(canvas.width,canvas.height);
 uniforms.uSingularityPosition.value.set(0,0,0);
 
 // Get our debugging environmental map
-const envMap2 = await exrLoader.loadAsync(
+/*const envMap2 = await exrLoader.loadAsync(
     new URL(
         './textures/debug/skybox/198_hdrmaps_com_free_2K.exr', 
         import.meta.url)
         .href
 );
-envMap2.mapping = THREE.EquirectangularReflectionMapping;
+envMap2.mapping = THREE.EquirectangularReflectionMapping;*/
 
-const envCubeTarget = new THREE.WebGLCubeRenderTarget(envMap2.height);
-envCubeTarget.fromEquirectangularTexture(renderer, envMap2);
-uniforms.uEnvMap.value = envCubeTarget.texture;
+const starCubeMap = new THREE.WebGLCubeRenderTarget(starExrMap.height);
+starCubeMap.fromEquirectangularTexture(renderer, starExrMap);
+uniforms.uEnvMap.value = starCubeMap.texture;
 
 // Load our shader
 const shaderResponse = await fetch(new URL('./fsh_singularity.glsl', import.meta.url));
@@ -109,7 +109,7 @@ const sdfRenderMaterial = new THREE.ShaderMaterial({
 });
 
 // Create SDFPlane, the geometry that will render our SDF
-const sdfplane = new THREE.PlaneGeometry(1,1);
+const sdfplane = new THREE.PlaneGeometry(2,2);
 const sdfPlaneMesh = new THREE.Mesh(sdfplane,sdfRenderMaterial);
 const planeDistance = 1.0;
 sdfPlaneMesh.position.set(0,0,-planeDistance);
@@ -165,7 +165,7 @@ function updateCameraFOV() {
 function updateSingularityMass() {
     const fSingularityMass = Number(slider_massSingularity.value);
 
-    uniforms.uSingularityMass_SM = fSingularityMass;
+    uniforms.uSingularityMass_SM.value = fSingularityMass;
 }
 
 function updateSingularityPosition() {
@@ -175,7 +175,9 @@ function updateSingularityPosition() {
         v3SingularityPosition.set(position[0], position[1], position[2]);
     }
 
-    uniforms.uSingularityPosition = v3SingularityPosition;
+    //console.log("Notice me dammit");
+
+    uniforms.uSingularityPosition.value.copy(v3SingularityPosition);
 }
 
 // Add event listeners
@@ -207,6 +209,13 @@ function animate(time_ms) {
 
     //requestAnimationFrame(animate);
     renderer.render(scene, camera);
+
+    // Apply any HTML changes
+    let cameraPositionText = document.getElementById("camera-position");
+    cameraPositionText.textContent =
+    `Camera: (${camera.position.x.toFixed(2)}, ` +
+    `${camera.position.y.toFixed(2)}, ` +
+    `${camera.position.z.toFixed(2)})`;
 }
 
 renderer.setAnimationLoop(animate);

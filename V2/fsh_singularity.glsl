@@ -50,7 +50,7 @@ Ray simulateRay(Ray r, vec3 s_pos_M, float s_mass_SM, int steps, float t, out fl
     for(int i = 0; i < steps; i++) {
         // compute our acceleeration due to gravity
         vec3 p = s_pos_M - rf.pos;
-        float dist = length(p);
+        float dist = max(0.01,length(p));
 
         vec3 accel = G_MMMpKGSS * SM_KG * s_mass_SM * p / (dist*dist*dist);
 

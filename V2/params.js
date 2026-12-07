@@ -21,7 +21,7 @@ const singularityPosInputY = document.getElementById('singularity-y');
 const singularityPosInputZ = document.getElementById('singularity-z');
 
 const stepThreshold_px = 8;
-const step_size = 0.1;
+const step_size = 25.0;
 
 function attachDragStep(inputElement) {
 
@@ -48,6 +48,7 @@ function attachDragStep(inputElement) {
     if (!initialDragPosition || event.pointerId !== initialDragPosition.pointerId) return;
 
     const steps = Math.trunc((event.clientX - initialDragPosition.X) / stepThreshold_px);
+
     const v = initialDragPosition.value + steps*step_size;
 
     // change the value, then trigger the input event

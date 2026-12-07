@@ -45,6 +45,24 @@ h1 {
   color: rgb(211, 213, 212);
 }
 
+#toggle-grid {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid #51445a;
+  border-radius: 0.4rem;
+  background-color: #17111c;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+#toggle-grid:focus-visible {
+  outline: 2px solid #c084fc;
+  outline-offset: 3px;
+}
+
 .parameters {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -132,6 +150,11 @@ h1 {
 .position-inputs input:focus-visible {
   outline: 2px solid #c084fc;
   outline-offset: 3px;
+}
+
+.units {
+  margin: 1.5rem 0 0;
+  line-height: 1.5;
 }
 
 .caption {

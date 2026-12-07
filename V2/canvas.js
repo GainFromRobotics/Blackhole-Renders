@@ -22,10 +22,10 @@ const camera = new THREE.PerspectiveCamera(
     90.0,
     window.innerWidth/window.innerHeight,
     0.1,
-    1000.0
+    10000.0
 );
 const origin = new THREE.Vector3(0,0,0);
-const radius = 24000.0;
+const radius = 240.0;
 camera.position.set(0,0,radius);
 
 const controls = new OrbitControls(
@@ -83,17 +83,23 @@ uniforms.uResolution.value.set(canvas.width,canvas.height);
 uniforms.uSingularityPosition.value.set(0,0,0);
 
 // Get our debugging environmental map
-/*const envMap2 = await exrLoader.loadAsync(
+const constructExrMap = await exrLoader.loadAsync(
     new URL(
         './textures/debug/skybox/198_hdrmaps_com_free_2K.exr', 
         import.meta.url)
         .href
 );
-envMap2.mapping = THREE.EquirectangularReflectionMapping;*/
+constructExrMap.mapping = THREE.EquirectangularReflectionMapping;
 
+/*
 const starCubeMap = new THREE.WebGLCubeRenderTarget(starExrMap.height);
 starCubeMap.fromEquirectangularTexture(renderer, starExrMap);
 uniforms.uEnvMap.value = starCubeMap.texture;
+*/
+
+const constructCubeMap = new THREE.WebGLCubeRenderTarget(constructExrMap.height);
+constructCubeMap.fromEquirectangularTexture(renderer, constructExrMap);
+uniforms.uEnvMap.value = constructCubeMap.texture;
 
 // Load our shader
 const shaderResponse = await fetch(new URL('./fsh_singularity.glsl', import.meta.url));
@@ -119,6 +125,15 @@ function resizeSDFPlane() {
     const halfHeight = planeDistance * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2.0));
     sdfPlaneMesh.scale.set(halfHeight * camera.aspect, halfHeight, 1.0);
 }
+
+// Add a grid helper for debugging
+const size = 900.0;
+const divisions = 25.0;
+const gridhelper = new THREE.GridHelper(size, divisions);
+gridhelper.renderOrder = 999; // above everything
+gridhelper.material.depthTest = false; // Ignore depth tests
+gridhelper.material.transparent = true; // Don't write over everything...
+scene.add(gridhelper);
 
 // Obligatory resize function
 function resize() {
@@ -147,6 +162,8 @@ const slider_cameraFOV = document.getElementById('camera-fov');
 const slider_massSingularity = document.getElementById('singularity-mass');
 const fieldset_posSingularity = ['singularity-x', 'singularity-y', 'singularity-z']
     .map((id) => document.getElementById(id));
+
+const button_toggleGridHelper = document.getElementById('toggle-grid');
 
 // Create update functions
 function updateCameraFOV() {
@@ -180,10 +197,17 @@ function updateSingularityPosition() {
     uniforms.uSingularityPosition.value.copy(v3SingularityPosition);
 }
 
+function toggleGridHelper() {
+    gridhelper.visible = !gridhelper.visible;
+    button_toggleGridHelper.setAttribute('aria-pressed',String(gridhelper.visible));
+}
+
 // Add event listeners
 slider_cameraFOV.addEventListener('input', updateCameraFOV);
 slider_massSingularity.addEventListener('input', updateSingularityMass);
 fieldset_posSingularity.forEach((e) => { e.addEventListener('input', updateSingularityPosition); });
+
+button_toggleGridHelper.addEventListener('click', toggleGridHelper);
 
 // Run it on page load
 updateCameraFOV();

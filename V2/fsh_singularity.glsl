@@ -131,6 +131,11 @@ Ray simulateRay(
         float h = dt;
         
         for(int i = 0; i < steps; i++) {
+
+            if(ti > tf) {
+                // Max simulation time hit!
+                break;
+            }
             
             debugger.y = float(i);
 
@@ -140,7 +145,7 @@ Ray simulateRay(
 
             // There is a chance that our ray slingshot outside our lower bound radius
             // If so, then we will stop performing computations on this ray
-            if (r_i_KM > lower_bound_radius_KM+2.0*RAYMARCH_EPSILON) {
+            if (r_i_KM >= lower_bound_radius_KM+RAYMARCH_EPSILON) {
                 debugger.z = 1.0;
                 return ri;
             }
@@ -173,6 +178,7 @@ Ray simulateRay(
 
             ri.pos = p_ipp_KM;
             ri.vel = v_ipp_KMpS;
+            ti += h;
         }
         
         return ri;
@@ -201,7 +207,7 @@ void main() {
     vec3 world_dir = normalize(uCameraWorldMatrix * vec4(view_dir,0.0)).xyz;
 
     // BEGIN THE RAYMARCH
-    float sim_duration_S = 0.004;
+    float sim_duration_S = 0.1;
 
     float ray_distance_KM = 0.0;
     Ray r0;

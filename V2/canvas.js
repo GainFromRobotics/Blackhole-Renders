@@ -131,7 +131,7 @@ function resizeSDFPlane() {
 // Add a grid helper for debugging
 const size = 900.0;
 const divisions = 25.0;
-const gridhelper = new THREE.GridHelper(size, divisions);
+const gridhelper = new THREE.GridHelper(size, divisions, 0x442211, 0x444444);
 gridhelper.renderOrder = 999; // above everything
 gridhelper.material.depthTest = false; // Ignore depth tests
 gridhelper.material.transparent = true; // Don't write over everything...

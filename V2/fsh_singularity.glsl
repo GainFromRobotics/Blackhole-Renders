@@ -156,16 +156,20 @@ Ray simulateRay(
                 return ret;
             }
 
-            // Velocity Verlet integration
+            // Velocity Verlet integration (or Leapfrog Integration)
+            // Uses 'kick-drift-kick' form so we can use variable time steps
             // https://en.wikipedia.org/wiki/Leapfrog_integration
+            // https://arxiv.org/abs/astro-ph/9710043
             vec3 a_i_KMpS2 = G_KM3pM0S2 * s_mass_SM * d_i / (r_i_KM*r_i_KM);
-            vec3 p_ipp_KM = ri.pos + ri.vel*h + 0.5*a_i_KMpS2*h*h;
+            vec3 v_ihalf_KMpS = ri.vel + 0.5*a_i_KMpS2*h;
+
+            vec3 p_ipp_KM = ri.pos + v_ihalf_KMpS*h;
 
             vec3 d_ipp = normalize(s_pos_KM - p_ipp_KM);
             float r_ipp_KM = distance(s_pos_KM,p_ipp_KM);
             vec3 a_ipp_KMpS2 = G_KM3pM0S2 * s_mass_SM * d_ipp / (r_ipp_KM*r_ipp_KM);
-            
-            vec3 v_ipp_KMpS = ri.vel + 0.5*(a_i_KMpS2+a_ipp_KMpS2)*h;
+
+            vec3 v_ipp_KMpS = v_ihalf_KMpS + 0.5*a_ipp_KMpS2*h;
 
             ri.pos = p_ipp_KM;
             ri.vel = v_ipp_KMpS;
@@ -219,7 +223,7 @@ void main() {
     if (rf.vel == vec3(0.0,0.0,0.0)) {
         gl_FragColor = vec4(0.0,0.0,0.0,1.0);
     } else {
-        gl_FragColor = vec4(texture(uEnvMap, normalize(rf.vel)).rgb,1.0);
+        gl_FragColor = vec4(gammaCorrect(texture(uEnvMap, normalize(rf.vel)).rgb,2.2),1.0);
     }
 
 

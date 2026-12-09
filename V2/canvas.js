@@ -39,18 +39,6 @@ controls.enableDamping = true;
 scene.add(camera);
 //scene.background = new THREE.Color(0xff0ff);
 
-// Add cubemap background (debugging purposes)
-const exrLoader = new EXRLoader();
-const starExrMap = await exrLoader.loadAsync(
-    new URL(
-        './textures/debug/skybox/starmap_2020_4k.exr', 
-        import.meta.url)
-        .href
-);
-starExrMap.mapping = THREE.EquirectangularReflectionMapping;
-
-scene.background = starExrMap;
-
 // Here are the uniforms that we will use:
 // Blackhole position: Entered manually for x, y, and z
 // Blackhole mass in solar masses
@@ -82,6 +70,18 @@ const uniforms = {
 uniforms.uResolution.value.set(canvas.width,canvas.height);
 uniforms.uSingularityPosition.value.set(0,0,0);
 
+// exr loader
+const exrLoader = new EXRLoader();
+
+// Add star map to world
+const starExrMap = await exrLoader.loadAsync(
+    new URL(
+        './textures/debug/skybox/starmap_2020_4k.exr', 
+        import.meta.url)
+        .href
+);
+starExrMap.mapping = THREE.EquirectangularReflectionMapping;
+
 // Get our debugging environmental map
 const constructExrMap = await exrLoader.loadAsync(
     new URL(
@@ -91,15 +91,17 @@ const constructExrMap = await exrLoader.loadAsync(
 );
 constructExrMap.mapping = THREE.EquirectangularReflectionMapping;
 
-/*
+scene.background = starExrMap;
+
+// Convert from equirectangular to cube texture
 const starCubeMap = new THREE.WebGLCubeRenderTarget(starExrMap.height);
 starCubeMap.fromEquirectangularTexture(renderer, starExrMap);
 uniforms.uEnvMap.value = starCubeMap.texture;
-*/
 
+// Convert from equirectangular to cube texture
 const constructCubeMap = new THREE.WebGLCubeRenderTarget(constructExrMap.height);
 constructCubeMap.fromEquirectangularTexture(renderer, constructExrMap);
-uniforms.uEnvMap.value = constructCubeMap.texture;
+//uniforms.uEnvMap.value = constructCubeMap.texture;
 
 // Load our shader
 const shaderResponse = await fetch(new URL('./fsh_singularity.glsl', import.meta.url));
@@ -164,6 +166,7 @@ const fieldset_posSingularity = ['singularity-x', 'singularity-y', 'singularity-
     .map((id) => document.getElementById(id));
 
 const button_toggleGridHelper = document.getElementById('toggle-grid');
+const button_toggleSkybox = document.getElementById('toggle-skybox');
 
 // Create update functions
 function updateCameraFOV() {
@@ -202,12 +205,20 @@ function toggleGridHelper() {
     button_toggleGridHelper.setAttribute('aria-pressed',String(gridhelper.visible));
 }
 
+let useStarSkybox = false;
+function toggleSkybox() {
+    useStarSkybox = !useStarSkybox;
+    uniforms.uEnvMap.value = useStarSkybox ? starCubeMap.texture : constructCubeMap.texture;
+    button_toggleSkybox.setAttribute('aria-pressed',String(useStarSkybox));
+}
+
 // Add event listeners
 slider_cameraFOV.addEventListener('input', updateCameraFOV);
 slider_massSingularity.addEventListener('input', updateSingularityMass);
 fieldset_posSingularity.forEach((e) => { e.addEventListener('input', updateSingularityPosition); });
 
 button_toggleGridHelper.addEventListener('click', toggleGridHelper);
+button_toggleSkybox.addEventListener('click',toggleSkybox);
 
 // Run it on page load
 updateCameraFOV();

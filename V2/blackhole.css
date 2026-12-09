@@ -45,6 +45,7 @@ h1 {
   color: rgb(211, 213, 212);
 }
 
+#toggle-skybox,
 #toggle-grid {
   position: absolute;
   top: 12px;
@@ -58,9 +59,14 @@ h1 {
   cursor: pointer;
 }
 
+#toggle-skybox:focus-visible,
 #toggle-grid:focus-visible {
   outline: 2px solid #c084fc;
   outline-offset: 3px;
+}
+
+#toggle-skybox {
+  top: 60px;
 }
 
 .parameters {

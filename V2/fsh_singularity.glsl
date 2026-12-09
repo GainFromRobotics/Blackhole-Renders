@@ -1,6 +1,6 @@
 #include <common>
 
-#define DEBUG_MODE
+//#define DEBUG_MODE
 
 #define C_KMpS 299792.458 // Speed of light (kilometers per second)
 #define G_KM3pM0S2 132712878914.24 // Gravitational Constant (Cubic Km per Solarmass * second^2)
@@ -8,9 +8,11 @@
 #define KGpM0 1.988416e30 // Kilograms per Solarmass
 
 #define RAYMARCH_MAX_STEPS 50
-#define RAYMARCH_EPSILON 10.0 // Allowed to be very big at these scales
+#define RAYMARCH_EPSILON 0.5 // Allowed to be very big at these scales
 
-#define SIMULATION_MAX_STEPS 200
+#define RK23_TOL 0.01
+
+#define SIMULATION_MAX_STEPS 400
 
 uniform float uTime;
 uniform vec2 uResolution;
@@ -42,26 +44,35 @@ Specifically, I want to be able to "Skip ahead" the simulation if the vector fie
 // s_pos_KM: the position of the singularity in Kilometers
 // s_mass_SM: the mass of the singularity in Solar Masses
 // dt: the time step of the simulation
-// t_S: The total time to simulate in seconds
+// tf: The total time to simulate in seconds
 // d_KM: The total distance covered by the ray in Kilometers
 // debug: Debugging vector
 // Output: The final ray (position and velocity)
-Ray simulateRay(Ray r, vec3 s_pos_KM, float s_mass_SM, int steps, float t_S, out float d_KM, out vec4 debugger) {
+Ray simulateRay(
+    Ray r, 
+    vec3 s_pos_KM, 
+    float s_mass_SM, 
+    int steps, 
+    float tf, 
+    out float d_KM, 
+    out vec4 debugger
+) {
    
    vec3 rdir = normalize(r.vel);
 
     // Start with the ray
     // This ray will be the one we step with
-    Ray rf;
-    rf.pos = r.pos; // KM
-    rf.vel = rdir*C_KMpS; // KM per second
+    Ray ri;
+    ri.pos = r.pos; // KM
+    ri.vel = rdir*C_KMpS; // KM per second
+    float ti = 0.0; // current time since simulation begun
 
     // Keep track of the total distance covered
     // FIXME: THIS IS NOT ACCURATE!
     d_KM = 0.0;
 
     // Create an acceleration lower bound - We don't start computing gravity until out acceleration exceeds a threshold
-    float lower_bound_accel_mag = 3.0; // lower bound accel in KM/s^2 is 10^(-lba_mag)
+    float lower_bound_accel_mag = 2.0; // lower bound accel in KM/s^2 is 10^(-lba_mag)
     // fancy math.
     // a = GM/r^2
     // r^2 = GM/a
@@ -74,10 +85,10 @@ Ray simulateRay(Ray r, vec3 s_pos_KM, float s_mass_SM, int steps, float t_S, out
 
     // Raymarch to our sphere of influence
     for(int i = 0; i < RAYMARCH_MAX_STEPS; i++) {
-        vec3 p = s_pos_KM - rf.pos;
+        vec3 p = s_pos_KM - ri.pos;
         float dist_to_lbr_KM = length(p) - lower_bound_radius_KM;
         
-        //debugger.x = float(i);
+        debugger.x = float(i);
 
         // If beneath a certain threshold, we are close enough to begin simulating the ray due to gravity
         if (dist_to_lbr_KM < RAYMARCH_EPSILON) {
@@ -93,11 +104,11 @@ Ray simulateRay(Ray r, vec3 s_pos_KM, float s_mass_SM, int steps, float t_S, out
         vec3 grav_dir = normalize(p);
         float dir_dot = dot(rdir,grav_dir);
         if (dir_dot < 0.0) {
-            return rf;
+            return ri;
         }
 
         // Step towards the sphere
-        rf.pos += rdir*dist_to_lbr_KM;
+        ri.pos += rdir*dist_to_lbr_KM;
         d_KM += dist_to_lbr_KM;
     }
 
@@ -108,57 +119,63 @@ Ray simulateRay(Ray r, vec3 s_pos_KM, float s_mass_SM, int steps, float t_S, out
     // I imagine this scenario occurs when rays graze our lbr
     if (HIT == 0) {
         // For now, we'll ignore this situation
-        return rf;
+        return ri;
     }
     
     // If we hit our LBR, then we are experiencing acceleration above our threshold
     // So we should start simulating the effects of gravity due to our singularity
     if (HIT == 1) {
         // Simulate the trajectory of our ray due to gravity now
-        float dt = t_S/float(steps);
 
+        float dt = tf/float(steps);
+        float h = dt;
+        
         for(int i = 0; i < steps; i++) {
             
-            debugger.x = float(i);
+            debugger.y = float(i);
 
             // compute our acceleeration due to gravity
-            vec3 p = s_pos_KM - rf.pos;
-            float dist_KM = max(0.0001,length(p)); // Prevent division by 0
+            vec3 d_i = normalize(s_pos_KM - ri.pos);
+            float r_i_KM = distance(s_pos_KM,ri.pos); // Prevent division by 0
 
             // There is a chance that our ray slingshot outside our lower bound radius
             // If so, then we will stop performing computations on this ray
-            if (dist_KM > lower_bound_radius_KM+2.0*RAYMARCH_EPSILON) {
+            if (r_i_KM > lower_bound_radius_KM+2.0*RAYMARCH_EPSILON) {
                 debugger.z = 1.0;
-                return rf;
+                return ri;
             }
 
             // If our escape velocity is larger than the speed of light, we are past the event horizon
             // Stop performing computations and return a ray with velocity (0,0,0) at the position of our singularity
-            float ve_KMpS = sqrt(2.0*G_KM3pM0S2*s_mass_SM / dist_KM);
-            if (ve_KMpS > C_KMpS) {
-                debugger.y = 1.0;
+            float ve_KMpS = sqrt(2.0*G_KM3pM0S2*s_mass_SM / r_i_KM);
+            if (ve_KMpS >= C_KMpS) {
+                //debugger.y = 1.0;
                 Ray ret;
                 ret.pos = s_pos_KM;
                 ret.vel = vec3(0.0,0.0,0.0);
                 return ret;
             }
 
-            // Compute the acceleration due to gravity
-            vec3 accel_KMpS2 = G_KM3pM0S2 * s_mass_SM * p / (dist_KM*dist_KM*dist_KM);
+            // Velocity Verlet integration
+            // https://en.wikipedia.org/wiki/Leapfrog_integration
+            vec3 a_i_KMpS2 = G_KM3pM0S2 * s_mass_SM * d_i / (r_i_KM*r_i_KM);
+            vec3 p_ipp_KM = ri.pos + ri.vel*h + 0.5*a_i_KMpS2*h*h;
 
-            // Shitty Forward Euler Integration for now
-            rf.vel += accel_KMpS2*dt;
-            vec3 dr = rf.vel*dt;
-            rf.pos += dr;
+            vec3 d_ipp = normalize(s_pos_KM - p_ipp_KM);
+            float r_ipp_KM = distance(s_pos_KM,p_ipp_KM);
+            vec3 a_ipp_KMpS2 = G_KM3pM0S2 * s_mass_SM * d_ipp / (r_ipp_KM*r_ipp_KM);
+            
+            vec3 v_ipp_KMpS = ri.vel + 0.5*(a_i_KMpS2+a_ipp_KMpS2)*h;
 
-            d_KM += length(dr);
+            ri.pos = p_ipp_KM;
+            ri.vel = v_ipp_KMpS;
         }
         
-        return rf;
+        return ri;
     }
 
     // Anything else is undefined behavior. I'll deal with it later
-    return rf;    
+    return ri;    
 }
 
 float bias(float x) {
@@ -209,7 +226,7 @@ void main() {
 #ifdef DEBUG_MODE
     gl_FragColor = vec4(
         bias(debugger.x), // Number of steps before approaching the event horizon
-        debugger.y*1.0, // Unused
+        bias(debugger.y), // Unused
         debugger.z*1.0, // Did our ray slingshot?
         1.0
     );

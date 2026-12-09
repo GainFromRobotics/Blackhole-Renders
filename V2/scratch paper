@@ -1,0 +1,80 @@
+# This is code that will be used to adaptively change our step size when computing the blackhole
+# This is a first draft, I got the implementation entirely wrong and I need to redo it ASAP
+
+        float dt = t_S/float(steps);
+        float ti = 0.0;
+        float h = dt;
+
+        // FIX ME: THIS IS SHITTY DRAFT 1, REVIEW THIS WHEN I GET BACK FROM WORK
+
+        // We will be using RK23 to simulate our trajectory
+        // We will also be comparing our angular momentum to ensure accurate simulation steps
+        // https://tobydriscoll.net/fnc-julia/ivp/adaptive-rk.html
+
+        int i = 0;
+        while(i < steps) {
+
+            // S1
+            vec3 K1_v, K1_a;
+            F(
+                s_pos_KM,s_mass_SM, // singularity data
+                ri.pos,
+                ri.vel,
+                K1_v,K1_a // K1 (v,a)
+            );
+
+            // S2
+            vec3 K2_v, K2_a;
+            F(
+                s_pos_KM,s_mass_SM, // singularity data
+                ri.pos + a11*h*K1_v,
+                ri.vel + b11*h*K1_v, 
+                K2_v, K2_a // K2 (v,a)
+            );
+
+            // S3
+            vec3 K3_v, K3_a;
+            F(
+                s_pos_KM,s_mass_SM, // singularity data
+                ri.pos + a21*h*K1_v + a22*h*K2_v,
+                ri.vel + b21*h*K1_a + b22*h*K2_a, 
+                K3_v, K3_a // K3 (v,a)
+            );
+
+            // S4 (not needed?)
+            vec3 K4_v, K4_a;
+            F(
+                s_pos_KM,s_mass_SM, // singularity data
+                ri.pos + a31*h*K1_v + a32*h*K2_v + a33*h*K3_v,
+                ri.vel + b31*h*K1_a + b32*h*K2_a + b33*h*K3_a,
+                K4_v, K4_a // K4 (v,a)
+            );
+
+            // i+1, or i++, or ipp. Haha my notation is so funny
+            vec3 p_ipp_RK3, v_ipp_RK3;
+            p_ipp_RK3 = ri.pos + c1*h*K1_v + c2*h*K2_v + c3*h*K3_v;
+            v_ipp_RK3 = ri.vel + c1*h*K1_a + c2*h*K2_a + c3*h*K3_a;
+
+            vec3 p_ipp_RK2, v_ipp_RK2;
+            p_ipp_RK2 = ri.pos + d1*h*K1_v + d2*h*K2_v + d3*h*K3_v;
+            v_ipp_RK2 = ri.vel + d1*h*K1_a + d2*h*K2_a + d3*h*K3_a;
+
+            // Compute error
+            vec3 E_p = p_ipp_RK3 - p_ipp_RK2;
+            vec3 E_v = v_ipp_RK3 - v_ipp_RK2;
+
+            float E = max(E_p.x,max(E_p.y,max(E_p.z,max(E_v.x,max(E_v.y,E_v.z)))));
+            float max_err = RK23_TOL*(1 + max(ri.pos.x,max(ri.pos.y,max(ri.pos.z,max(ri.vel.x,max(ri.vel.y,ri.vel.z))))));
+
+            if (E < max_err) {
+                ri.pos = p_ipp_RK3;
+                ri.vel = v_ipp_RK3;
+
+                i++;
+            }
+
+            float q = 0.8*pow(max_err / E,(1.0/3.0));
+            q = min(q,4);
+            h = q*h;
+
+        }

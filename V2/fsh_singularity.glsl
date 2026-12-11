@@ -1,18 +1,18 @@
 #include <common>
 
-//#define DEBUG_MODE
+#define DEBUG_MODE
 
 #define C_KMpS 299792.458 // Speed of light (kilometers per second)
 #define G_KM3pM0S2 132712878914.24 // Gravitational Constant (Cubic Km per Solarmass * second^2)
 
 #define KGpM0 1.988416e30 // Kilograms per Solarmass
 
+#define SIMULATION_MAX_STEPS 800
+
 #define RAYMARCH_MAX_STEPS 50
 #define RAYMARCH_EPSILON 0.5 // Allowed to be very big at these scales
 
-#define RK23_TOL 0.01
-
-#define SIMULATION_MAX_STEPS 400
+#define DISCINTERSECT_EP 2.0
 
 uniform float uTime;
 uniform vec2 uResolution;
@@ -24,6 +24,7 @@ uniform mat4 uCameraWorldMatrix;
 uniform mat4 uProjectionMatrixInverse; // I don't think I need you...
 uniform float uCameraFOV_DEG;
 
+uniform sampler2D uAccretionDisc;
 uniform samplerCube uEnvMap;
 
 vec3 gammaCorrect(vec3 rgb, float gamma) {
@@ -35,6 +36,40 @@ struct Ray {
     vec3 vel; // Contains direction and speed
 };
 
+// https://iquilezles.org/articles/distfunctions/
+float sdCappedCylinder( vec3 p, float r, float h )
+{
+  vec2 d = abs(vec2(length(p.xz),p.y)) - vec2(r,h);
+  return min(max(d.x,d.y),0.0) + length(max(d,0.0));
+}
+
+// If t is negative, then our intersection is behind the ray
+bool intersectRayDisk(
+    vec3 rayOrigin,
+    vec3 rayDirection,
+    vec3 center,
+    vec3 normal,
+    float radius,
+    out float t,
+    out vec3 hitPoint
+) {
+    t = 0.0;
+    hitPoint = vec3(0.0);
+
+    float denom = dot(normal, rayDirection);
+    if (abs(denom) < 1e-6) {
+        return false; // Ray is parallel to the plane.
+    }
+
+    t = dot(center - rayOrigin, normal) / denom;
+
+    hitPoint = rayOrigin + t * rayDirection;
+
+    vec3 offset = hitPoint - center;
+    float distanceSquared = dot(offset, offset);
+    return distanceSquared <= radius * radius;
+}
+
 /**
 This simulation function needs significant improvements.
 Specifically, I want to be able to "Skip ahead" the simulation if the vector field remains pretty similar for a while
@@ -42,7 +77,7 @@ Specifically, I want to be able to "Skip ahead" the simulation if the vector fie
 
 // r: the inputted ray
 // s_pos_KM: the position of the singularity in Kilometers
-// s_mass_SM: the mass of the singularity in Solar Masses
+// s_mass_M0: the mass of the singularity in Solar Masses
 // dt: the time step of the simulation
 // tf: The total time to simulate in seconds
 // d_KM: The total distance covered by the ray in Kilometers
@@ -51,7 +86,7 @@ Specifically, I want to be able to "Skip ahead" the simulation if the vector fie
 Ray simulateRay(
     Ray r, 
     vec3 s_pos_KM, 
-    float s_mass_SM, 
+    float s_mass_M0, 
     int steps, 
     float tf, 
     out float d_KM, 
@@ -79,7 +114,7 @@ Ray simulateRay(
     // r^2 = GM/10^(-lba_mag)
     // r^2 = GM*10^(lba_mag)
     // r = sqrt(GM*10^(lba_mag))
-    float lower_bound_radius_KM = sqrt(G_KM3pM0S2 * s_mass_SM * pow(10.0,lower_bound_accel_mag));
+    float lower_bound_radius_KM = sqrt(G_KM3pM0S2 * s_mass_M0 * pow(10.0,lower_bound_accel_mag));
 
     int HIT = 0;
 
@@ -88,7 +123,7 @@ Ray simulateRay(
         vec3 p = s_pos_KM - ri.pos;
         float dist_to_lbr_KM = length(p) - lower_bound_radius_KM;
         
-        debugger.x = float(i);
+        //debugger.x = float(i);
 
         // If beneath a certain threshold, we are close enough to begin simulating the ray due to gravity
         if (dist_to_lbr_KM < RAYMARCH_EPSILON) {
@@ -125,54 +160,109 @@ Ray simulateRay(
     // If we hit our LBR, then we are experiencing acceleration above our threshold
     // So we should start simulating the effects of gravity due to our singularity
     if (HIT == 1) {
-        // Simulate the trajectory of our ray due to gravity now
 
-        float dt = tf/float(steps);
+        // schwartzchild radius
+        float r_sc_KM = 2.0*G_KM3pM0S2*s_mass_M0 / (C_KMpS*C_KMpS);
+        // Distance from the event horizon
+        float r_eh_KM = distance(ri.pos,s_pos_KM) - r_sc_KM;
+
+        // For this version of the simulator, we have a png of an accretion disc we will render
+        // (Eventually we will improve upon the simulation)
+        // We have two position samples, one before and one after integration
+        // If these two points are on opposite sides of the disc, then we can render the disc there
+        // Our disc has transparency, so this does not mean we're going to stop rendering
+
+        float disc_radius_KM = 4.5*r_sc_KM;
+
+        vec3 disc_imm_hp_KM = vec3(0.0); // hit point
+        float disc_imm_t_KM = 0.0; // distance to hit point
+
+        vec3 disc_i_hp_KM = vec3(0.0);
+        float disc_i_t_KM = 0.0;
+
+        bool disc_imm_hit = false;
+        bool disc_i_hit = false;
+        
+        disc_imm_hit = intersectRayDisk(
+            ri.pos, normalize(ri.vel),
+            s_pos_KM, vec3(0.0,1.0,0.0), disc_radius_KM,
+            disc_imm_t_KM, disc_imm_hp_KM
+        );
+
+        // Our time step
+        float dt = tf/(float(steps));
         float h = dt;
         
-        for(int i = 0; i < steps; i++) {
+        // FOR NOW: We'll only cover tf/divisions time
+        for(float i = 0.0; i < float(steps); i++) {
 
             if(ti > tf) {
                 // Max simulation time hit!
                 break;
             }
             
-            debugger.y = float(i);
+            //debugger.y = float(i);
 
-            // compute our acceleeration due to gravity
+            // compute our acceleration due to gravity
             vec3 d_i = normalize(s_pos_KM - ri.pos);
-            float r_i_KM = distance(s_pos_KM,ri.pos); // Prevent division by 0
+            float r_i_KM = distance(s_pos_KM,ri.pos);
 
             // There is a chance that our ray slingshot outside our lower bound radius
             // If so, then we will stop performing computations on this ray
             if (r_i_KM >= lower_bound_radius_KM+RAYMARCH_EPSILON) {
-                debugger.z = 1.0;
+                //debugger.z = 1.0;
                 return ri;
             }
 
-            // If our escape velocity is larger than the speed of light, we are past the event horizon
-            // Stop performing computations and return a ray with velocity (0,0,0) at the position of our singularity
-            float ve_KMpS = sqrt(2.0*G_KM3pM0S2*s_mass_SM / r_i_KM);
-            if (ve_KMpS >= C_KMpS) {
-                //debugger.y = 1.0;
+            // If we're past the event horizon, stop the simulation
+            if (r_i_KM <= r_sc_KM) {
                 Ray ret;
                 ret.pos = s_pos_KM;
                 ret.vel = vec3(0.0,0.0,0.0);
                 return ret;
             }
 
+            // Save previous intersection calculation
+            disc_imm_hp_KM = disc_i_hp_KM;
+            disc_imm_t_KM = disc_i_t_KM;
+            disc_imm_hit = disc_i_hit;
+
+            // Check disc intersection
+            disc_i_hit = intersectRayDisk(
+                ri.pos, normalize(ri.vel),
+                s_pos_KM, vec3(0.0,1.0,0.0), disc_radius_KM,
+                disc_i_t_KM, disc_i_hp_KM
+            );
+
+            // DISC CRITERIA:
+            // Do both rays hit intersect the disc?
+            // Do points appear on opposite sides of the disc?
+            // WHEN CRITERIA ARE MET:
+            // Sample at pos + dir*ti
+            if(disc_imm_hit && disc_i_hit) {
+                if(disc_i_t_KM*disc_imm_t_KM <= 0.0) { // pos * neg = neg
+                    // lerp the sample point
+                    //vec3 hp_KM = (disc_i_hp_KM+disc_imm_hp_KM)/2.0;
+                    vec3 hp_KM = disc_imm_hp_KM;
+                    // sample point
+                    vec3 pt = 0.5*(hp_KM-s_pos_KM)/disc_radius_KM + vec3(0.5);
+                    vec4 disc_sample = texture(uAccretionDisc,pt.xz);
+                    debugger = disc_sample;
+                    //debugger.xyz = normalize(disc_imm_hp_KM);
+                }
+            }
+
             // Velocity Verlet integration (or Leapfrog Integration)
             // Uses 'kick-drift-kick' form so we can use variable time steps
             // https://en.wikipedia.org/wiki/Leapfrog_integration
-            // https://arxiv.org/abs/astro-ph/9710043
-            vec3 a_i_KMpS2 = G_KM3pM0S2 * s_mass_SM * d_i / (r_i_KM*r_i_KM);
+            vec3 a_i_KMpS2 = G_KM3pM0S2 * s_mass_M0 * d_i / (r_i_KM*r_i_KM);
             vec3 v_ihalf_KMpS = ri.vel + 0.5*a_i_KMpS2*h;
 
             vec3 p_ipp_KM = ri.pos + v_ihalf_KMpS*h;
 
             vec3 d_ipp = normalize(s_pos_KM - p_ipp_KM);
             float r_ipp_KM = distance(s_pos_KM,p_ipp_KM);
-            vec3 a_ipp_KMpS2 = G_KM3pM0S2 * s_mass_SM * d_ipp / (r_ipp_KM*r_ipp_KM);
+            vec3 a_ipp_KMpS2 = G_KM3pM0S2 * s_mass_M0 * d_ipp / (r_ipp_KM*r_ipp_KM);
 
             vec3 v_ipp_KMpS = v_ihalf_KMpS + 0.5*a_ipp_KMpS2*h;
 
@@ -207,7 +297,7 @@ void main() {
     vec3 world_dir = normalize(uCameraWorldMatrix * vec4(view_dir,0.0)).xyz;
 
     // BEGIN THE RAYMARCH
-    float sim_duration_S = 0.1;
+    float sim_duration_S = 0.05;
 
     float ray_distance_KM = 0.0;
     Ray r0;
@@ -234,12 +324,15 @@ void main() {
 
 
 #ifdef DEBUG_MODE
-    gl_FragColor = vec4(
-        bias(debugger.x), // Number of steps before approaching the event horizon
-        bias(debugger.y), // Unused
-        debugger.z*1.0, // Did our ray slingshot?
+    gl_FragColor = vec4(debugger.xyz,1.0);
+
+    //gl_FragColor = vec4(texture(uAccretionDisc,(r0.vel+vec3(0.5)).xz).rgb,1.0);
+    //gl_FragColor = vec4(texture(uAccretionDisc,uv).rgb,1.0);
+
+    /*gl_FragColor = vec4(
+        rf.pos,
         1.0
-    );
+    );*/
 #endif
 
     //gl_FragColor = vec4(normalize(rf.vel),1.0);

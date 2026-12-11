@@ -60,6 +60,7 @@ const uniforms = {
     uCameraWorldMatrix: { value: new THREE.Matrix4() },
     uCameraFOV_DEG: {value: 90.0}, // Field of view of the camera. Expect a default of 90 degrees
 
+    uAccretionDisc: {value: null}, // sampler2D
     uEnvMap: {value: null}, // Debug cubemap in our shader
 };
 
@@ -83,13 +84,13 @@ const starExrMap = await exrLoader.loadAsync(
 starExrMap.mapping = THREE.EquirectangularReflectionMapping;
 
 // Get our debugging environmental map
-const constructExrMap = await exrLoader.loadAsync(
+const devExrMap = await exrLoader.loadAsync(
     new URL(
-        './textures/debug/skybox/198_hdrmaps_com_free_2K.exr', 
+        './textures/debug/skybox/dev.exr', 
         import.meta.url)
         .href
 );
-constructExrMap.mapping = THREE.EquirectangularReflectionMapping;
+devExrMap.mapping = THREE.EquirectangularReflectionMapping;
 
 scene.background = starExrMap;
 
@@ -99,9 +100,36 @@ starCubeMap.fromEquirectangularTexture(renderer, starExrMap);
 uniforms.uEnvMap.value = starCubeMap.texture;
 
 // Convert from equirectangular to cube texture
-const constructCubeMap = new THREE.WebGLCubeRenderTarget(constructExrMap.height);
-constructCubeMap.fromEquirectangularTexture(renderer, constructExrMap);
+const devCubeMap = new THREE.WebGLCubeRenderTarget(devExrMap.height);
+devCubeMap.fromEquirectangularTexture(renderer, devExrMap);
 //uniforms.uEnvMap.value = constructCubeMap.texture;
+
+// Load our accretion disc texture
+const accretionDiscTexture = await new THREE.TextureLoader().loadAsync(
+    new URL(
+        './textures/accretion_disc.png', 
+        import.meta.url)
+        .href
+);
+
+uniforms.uAccretionDisc.value = accretionDiscTexture;
+
+// Load debug texture for the accretion disc
+const devTexture = await new THREE.TextureLoader().loadAsync(
+    new URL(
+        './textures/debug/dev.png', 
+        import.meta.url)
+        .href
+);
+devTexture.magFilter = THREE.NearestFilter; // sharp, pixelated when enlarged
+devTexture.minFilter = THREE.NearestFilter; // sharp when reduced
+devTexture.generateMipmaps = false;
+
+//devTexture.wrapS = THREE.RepeatWrapping;
+//devTexture.wrapT = THREE.RepeatWrapping;
+devTexture.needsUpdate = true;
+
+//uniforms.uAccretionDisc.value = devTexture;
 
 // Load our shader
 const shaderResponse = await fetch(new URL('./fsh_singularity.glsl', import.meta.url));
@@ -208,7 +236,7 @@ function toggleGridHelper() {
 let useStarSkybox = false;
 function toggleSkybox() {
     useStarSkybox = !useStarSkybox;
-    uniforms.uEnvMap.value = useStarSkybox ? starCubeMap.texture : constructCubeMap.texture;
+    uniforms.uEnvMap.value = useStarSkybox ? starCubeMap.texture : devCubeMap.texture;
     button_toggleSkybox.setAttribute('aria-pressed',String(useStarSkybox));
 }
 

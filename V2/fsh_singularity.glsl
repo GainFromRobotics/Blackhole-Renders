@@ -174,26 +174,25 @@ Ray simulateRay(
 
         float disc_radius_KM = 4.5*r_sc_KM;
 
-        vec3 disc_imm_hp_KM = vec3(0.0); // hit point
-        float disc_imm_t_KM = 0.0; // distance to hit point
+        bool disc_hit_i = false;
+        vec3 disc_hp_KM_i = vec3(0.0); // hit point
+        float disc_t_KM_i = 0.0; // distance to hit point
 
-        vec3 disc_i_hp_KM = vec3(0.0);
-        float disc_i_t_KM = 0.0;
+        bool disc_hit_ipp = false;
+        vec3 disc_hp_KM_ipp = vec3(0.0);
+        float disc_t_KM_ipp = 0.0;
 
-        bool disc_imm_hit = false;
-        bool disc_i_hit = false;
-        
-        disc_imm_hit = intersectRayDisk(
+        // First intersection
+        disc_hit_i = intersectRayDisk(
             ri.pos, normalize(ri.vel),
             s_pos_KM, vec3(0.0,1.0,0.0), disc_radius_KM,
-            disc_imm_t_KM, disc_imm_hp_KM
+            disc_t_KM_i, disc_hp_KM_i
         );
 
         // Our time step
         float dt = tf/(float(steps));
         float h = dt;
         
-        // FOR NOW: We'll only cover tf/divisions time
         for(float i = 0.0; i < float(steps); i++) {
 
             if(ti > tf) {
@@ -222,24 +221,12 @@ Ray simulateRay(
                 return ret;
             }
 
-            // Save previous intersection calculation
-            disc_imm_hp_KM = disc_i_hp_KM;
-            disc_imm_t_KM = disc_i_t_KM;
-            disc_imm_hit = disc_i_hit;
-
-            // Check disc intersection
-            disc_i_hit = intersectRayDisk(
-                ri.pos, normalize(ri.vel),
-                s_pos_KM, vec3(0.0,1.0,0.0), disc_radius_KM,
-                disc_i_t_KM, disc_i_hp_KM
-            );
-
             // DISC CRITERIA:
             // Do both rays hit intersect the disc?
             // Do points appear on opposite sides of the disc?
             // WHEN CRITERIA ARE MET:
             // Sample at pos + dir*ti
-            if(disc_imm_hit && disc_i_hit) {
+            /*if(disc_imm_hit && disc_i_hit) {
                 if(disc_i_t_KM*disc_imm_t_KM <= 0.0) { // pos * neg = neg
                     // lerp the sample point
                     //vec3 hp_KM = (disc_i_hp_KM+disc_imm_hp_KM)/2.0;
@@ -250,7 +237,7 @@ Ray simulateRay(
                     debugger = disc_sample;
                     //debugger.xyz = normalize(disc_imm_hp_KM);
                 }
-            }
+            }*/
 
             // Velocity Verlet integration (or Leapfrog Integration)
             // Uses 'kick-drift-kick' form so we can use variable time steps
@@ -266,9 +253,34 @@ Ray simulateRay(
 
             vec3 v_ipp_KMpS = v_ihalf_KMpS + 0.5*a_ipp_KMpS2*h;
 
+            // Check to see if we've stepped through the disc
+            disc_hit_ipp = intersectRayDisk(
+                p_ipp_KM, normalize(v_ipp_KMpS), // ray
+                s_pos_KM, vec3(0.0,1.0,0.0), disc_radius_KM, // disc properties
+                disc_t_KM_ipp, disc_hp_KM_ipp // out data
+            );
+
+            if(disc_hit_i && disc_hit_ipp) {
+                if(disc_t_KM_i * disc_t_KM_ipp < 0.0) {
+                    vec3 p_lerp_KM = 0.5*(ri.pos + p_ipp_KM);
+                    //vec3 p_lerp_KM = 0.5*(disc_hp_KM_ipp+disc_hp_KM_i);
+                    // sample point
+                    vec3 p_sample = 0.5*(p_lerp_KM-s_pos_KM)/disc_radius_KM + vec3(0.5);
+                    //vec3 pt = hp_KM;
+                    //vec4 disc_sample = texture(uAccretionDisc,p_sample.xz);
+                    //debugger = disc_sample;
+                    debugger = vec4(p_sample,1.0);
+                }
+            }
+
+            // Step forward
             ri.pos = p_ipp_KM;
             ri.vel = v_ipp_KMpS;
             ti += h;
+
+            disc_hit_i = disc_hit_ipp;
+            disc_hp_KM_i = disc_hp_KM_ipp;
+            disc_t_KM_i = disc_t_KM_ipp;
         }
         
         return ri;

@@ -111,6 +111,10 @@ const accretionDiscTexture = await new THREE.TextureLoader().loadAsync(
         import.meta.url)
         .href
 );
+// HACK: The "blurry rings" disappear when we use nearest filtering
+accretionDiscTexture.magFilter = THREE.NearestFilter; // sharp, pixelated when enlarged
+accretionDiscTexture.minFilter = THREE.NearestFilter; // sharp when reduced
+accretionDiscTexture.generateMipmaps = false;
 
 uniforms.uAccretionDisc.value = accretionDiscTexture;
 

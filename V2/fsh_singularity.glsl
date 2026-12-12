@@ -70,6 +70,14 @@ bool intersectRayDisk(
     return distanceSquared <= radius * radius;
 }
 
+// Used when we get closer
+// https://iquilezles.org/articles/distfunctions/
+float sdRoundedCylinder( vec3 p, float ra, float rb, float h )
+{
+  vec2 d = vec2( length(p.xz)-ra+rb, abs(p.y) - h + rb );
+  return min(max(d.x,d.y),0.0) + length(max(d,0.0)) - rb;
+}
+
 /**
 This simulation function needs significant improvements.
 Specifically, I want to be able to "Skip ahead" the simulation if the vector field remains pretty similar for a while
@@ -90,7 +98,8 @@ Ray simulateRay(
     int steps, 
     float tf, 
     out float d_KM, 
-    out vec4 debugger
+    out vec4 disc_texture
+    //out vec4 debugger
 ) {
    
    vec3 rdir = normalize(r.vel);
@@ -172,7 +181,7 @@ Ray simulateRay(
         // If these two points are on opposite sides of the disc, then we can render the disc there
         // Our disc has transparency, so this does not mean we're going to stop rendering
 
-        float disc_radius_KM = 4.5*r_sc_KM;
+        float disc_radius_KM = 4.25*r_sc_KM;
 
         bool disc_hit_i = false;
         vec3 disc_hp_KM_i = vec3(0.0); // hit point
@@ -181,6 +190,9 @@ Ray simulateRay(
         bool disc_hit_ipp = false;
         vec3 disc_hp_KM_ipp = vec3(0.0);
         float disc_t_KM_ipp = 0.0;
+
+        // Save the texture
+        //vec4 disc_texture;
 
         // First intersection
         disc_hit_i = intersectRayDisk(
@@ -260,16 +272,26 @@ Ray simulateRay(
                 disc_t_KM_ipp, disc_hp_KM_ipp // out data
             );
 
+            // Disc Intersection test:
+            // Did we hit the disc twice in a row?
+            // Did this ray intersect the disc?
             if(disc_hit_i && disc_hit_ipp) {
-                if(disc_t_KM_i * disc_t_KM_ipp < 0.0) {
-                    vec3 p_lerp_KM = 0.5*(ri.pos + p_ipp_KM);
-                    //vec3 p_lerp_KM = 0.5*(disc_hp_KM_ipp+disc_hp_KM_i);
+                if(disc_t_KM_i * disc_t_KM_ipp <= 0.0) {
+                    //vec3 p_lerp_KM = 0.5*(ri.pos + p_ipp_KM);
+                    vec3 p_lerp_KM = 0.5*(disc_hp_KM_ipp+disc_hp_KM_i);
                     // sample point
                     vec3 p_sample = 0.5*(p_lerp_KM-s_pos_KM)/disc_radius_KM + vec3(0.5);
                     //vec3 pt = hp_KM;
-                    //vec4 disc_sample = texture(uAccretionDisc,p_sample.xz);
+                    vec4 disc_sample = texture(uAccretionDisc,p_sample.xz);
+                    disc_texture = disc_sample;
+
+                    if(disc_texture.a >= 0.97) {
+                        return ri;
+                    }
+                    // FOR NOW: just stop here
+                    //return ri;
                     //debugger = disc_sample;
-                    debugger = vec4(p_sample,1.0);
+                    //debugger = vec4(p_sample,1.0);
                 }
             }
 
@@ -309,12 +331,14 @@ void main() {
     vec3 world_dir = normalize(uCameraWorldMatrix * vec4(view_dir,0.0)).xyz;
 
     // BEGIN THE RAYMARCH
-    float sim_duration_S = 0.05;
+    float sim_duration_S = 0.05; // simulation time
+    float ray_distance_KM = 0.0; // accumulated distance (unused)
 
-    float ray_distance_KM = 0.0;
-    Ray r0;
+    Ray r0; // ray
     r0.pos = world_point; // Kilometers
     r0.vel = normalize(world_dir); // Unit vector
+
+    vec4 disc_texture = vec4(0.0,0.0,0.0,0.0); // Disc from raymarch
 
     vec4 debugger = vec4(0.0);
 
@@ -325,18 +349,26 @@ void main() {
         SIMULATION_MAX_STEPS, 
         sim_duration_S, // seconds
         ray_distance_KM, // KM
-        debugger
+        disc_texture // Disc texture taken from raymarch
+        //debugger
     );
+    
+    
 
     if (rf.vel == vec3(0.0,0.0,0.0)) {
         gl_FragColor = vec4(0.0,0.0,0.0,1.0);
     } else {
-        gl_FragColor = vec4(gammaCorrect(texture(uEnvMap, normalize(rf.vel)).rgb,2.2),1.0);
+        vec3 envMap = gammaCorrect(texture(uEnvMap,normalize(rf.vel)).rgb,2.2);
+        vec3 final = mix(envMap.rgb,disc_texture.rgb,disc_texture.a);
+        gl_FragColor = vec4(final,1.0);
+        //gl_FragColor = vec4(gammaCorrect(texture(uEnvMap, normalize(rf.vel)).rgb,2.2),1.0);
+        //gl_FragColor = vec4(disc_texture.a,0.0,0.0,1.0);
     }
 
 
 #ifdef DEBUG_MODE
-    gl_FragColor = vec4(debugger.xyz,1.0);
+    //gl_FragColor = vec4(debugger.xyz,1.0);
+    //gl_FragColor = disc_texture;
 
     //gl_FragColor = vec4(texture(uAccretionDisc,(r0.vel+vec3(0.5)).xz).rgb,1.0);
     //gl_FragColor = vec4(texture(uAccretionDisc,uv).rgb,1.0);
